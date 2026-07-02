@@ -23,9 +23,9 @@ jobs:
       matrix:
         include:
           - os: windows-latest
-            artifact_glob: siteassure/src-tauri/target/release/bundle/nsis/*.exe
+            artifact_glob: siteassure/target/release/bundle/nsis/*.exe
           - os: macos-14           # Apple Silicon (aarch64) — matches the demo Macs
-            artifact_glob: siteassure/src-tauri/target/release/bundle/dmg/*.dmg
+            artifact_glob: siteassure/target/release/bundle/dmg/*.dmg
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
