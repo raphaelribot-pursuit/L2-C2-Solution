@@ -1,0 +1,74 @@
+# Build SiteAssure installers on a tag and publish a GitHub Release.
+# Tag prefix is `siteassure-v*` (NOT `v*`) so this never collides with the vendored wisper
+# release workflow, which triggers on `v*`. Cut a release with:  git tag siteassure-v0.1.0 && git push origin siteassure-v0.1.0
+name: SiteAssure Release
+
+on:
+  push:
+    tags: ["siteassure-v*"]
+  workflow_dispatch: {}   # allow a manual run from the Actions tab
+
+permissions:
+  contents: write
+
+defaults:
+  run:
+    working-directory: siteassure
+
+jobs:
+  bundle:
+    name: bundle (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            artifact_glob: siteassure/target/release/bundle/nsis/*.exe
+          - os: macos-14           # Apple Silicon (aarch64) — matches the demo Macs
+            artifact_glob: siteassure/target/release/bundle/dmg/*.dmg
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install CMake (whisper.cpp build dep)
+        uses: lukka/get-cmake@latest
+      - run: npm install
+      # Default (CPU) build — no GPU feature, so no CUDA/Vulkan SDK needed and it runs on any
+      # machine (GPU is a runtime bonus, CPU is the universal fallback). tauri build runs the
+      # frontend build (beforeBuildCommand) itself.
+      - name: Build installer
+        run: npm run tauri -- build
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: siteassure-${{ matrix.os }}
+          path: ${{ matrix.artifact_glob }}
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub Release
+    needs: bundle
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Publish
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            artifacts/**/*.exe
+            artifacts/**/*.dmg
+          generate_release_notes: true
+          body: |
+            ## SiteAssure — install
+            1. Download the installer for your platform: **Windows** `.exe`, **macOS (Apple Silicon)** `.dmg`.
+            2. Run it. On **first launch**, SiteAssure downloads the on-device voice model (~1.6 GB) and audio tools — one network connection is needed once, then it runs fully offline.
+            3. This is an **unsigned** build: on Windows, SmartScreen → *More info → Run anyway*; on macOS, right-click the app → *Open* to get past Gatekeeper.
+
+            Speak it. Flag it. Prove it.

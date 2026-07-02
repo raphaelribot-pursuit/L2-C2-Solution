@@ -9,6 +9,22 @@
     "beforeDevCommand": "npm run dev",
     "beforeBuildCommand": "npm run build"
   },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis", "dmg"],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "category": "Productivity",
+    "publisher": "Pursuit",
+    "copyright": "© 2026 SiteAssure",
+    "shortDescription": "Offline voice-first field documentation with a tamper-evident audit trail.",
+    "longDescription": "SiteAssure — speak a jobsite record, get it transcribed on-device, safety-flagged with OSHA context, and stored in an encrypted, hash-chained audit trail you can prove. Offline-first for the skilled trades. The voice model and audio tools are downloaded on first run."
+  },
   "app": {
     "security": {
       "csp": "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'"
