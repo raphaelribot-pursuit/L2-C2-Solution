@@ -35,12 +35,17 @@ fn emit_progress(app: &AppHandle, component: &str, percent: Option<i32>, status:
 #[tauri::command]
 pub fn setup_status(app: AppHandle) -> Result<SetupStatus, String> {
     let m = model_status(&models_dir(&app)?);
+    // download_model fetches LargeTurbo, but model_status's `ready` flag defaults to the Base tier,
+    // so a freshly-downloaded LargeTurbo would read as "not ready" and the Setup screen would hang
+    // on "Installing…". Treat the model as ready when ANY starter tier is installed (which is also
+    // what the transcribe backstop `ensure_model_available` accepts when no tier is specified).
+    let model_ready = !m.installed.is_empty();
     let staged_ffmpeg = bin_dir(&app)?.join(ffmpeg_install_filename());
     let f = ffmpeg_status(&[staged_ffmpeg]);
     Ok(SetupStatus {
-        model_ready: m.ready,
+        model_ready,
         ffmpeg_ready: f.available,
-        model_hint: m.hint,
+        model_hint: if model_ready { "Voice model ready.".into() } else { m.hint },
         ffmpeg_hint: f.hint,
     })
 }
