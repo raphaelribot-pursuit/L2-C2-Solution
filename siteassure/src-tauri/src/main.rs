@@ -1,4 +1,7 @@
 //! SiteAssure — Tauri + Rust shell (transcription pipeline vendored from wisper). Single-device, offline v1.
+// Prevents an extra console/terminal window from opening alongside the app on Windows in release
+// builds (debug keeps the console so `println!`/panics are visible). DO NOT REMOVE.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 use std::sync::Mutex;
 use tauri::Manager;
 

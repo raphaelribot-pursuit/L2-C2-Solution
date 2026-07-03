@@ -56,9 +56,12 @@ export default function SetupScreen({ onReady }: { onReady: () => void }) {
       if (!status?.ffmpegReady) await downloadFfmpeg();
       const s = await setupStatus();
       setStatus(s);
-      if (s.modelReady) onReady();
+      if (s.modelReady) { onReady(); return; }
+      // Downloaded but not detected as ready — never leave the button stuck on "Installing…".
+      setErr("Download finished, but the model file wasn't detected. Try again, or Skip for now.");
     } catch (e) {
       setErr(String(e));
+    } finally {
       setInstalling(false);
     }
   };
