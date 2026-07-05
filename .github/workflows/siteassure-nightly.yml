@@ -26,17 +26,18 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: dist
+      # softprops (same action the stable release uses) — raw `gh release create` hit HTTP 403 here.
+      # Rolling tag: reuses `siteassure-nightly` and refreshes assets each run.
       - name: Publish rolling nightly
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -e
-          # Replace the previous nightly (release + tag) so `siteassure-nightly` always = latest master.
-          gh release delete siteassure-nightly -R "${{ github.repository }}" --yes --cleanup-tag || true
-          sleep 3
-          gh release create siteassure-nightly -R "${{ github.repository }}" \
-            --prerelease \
-            --target "${{ github.sha }}" \
-            --title "SiteAssure Nightly ($(date -u +%Y-%m-%d))" \
-            --notes "Automated nightly build from master @ ${{ github.sha }}. Pre-release, unsigned. Windows: Vulkan (GPU, any vendor) or CPU. Mac: Apple Silicon .dmg. First launch downloads the on-device model." \
-            dist/*/*
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: siteassure-nightly
+          target_commitish: ${{ github.sha }}
+          prerelease: true
+          name: SiteAssure Nightly
+          files: dist/*/*
+          fail_on_unmatched_files: false
+          body: |
+            Automated nightly build from `master`. Pre-release, unsigned.
+            Windows: **NVIDIA-CUDA** / **Vulkan** (any GPU) / **CPU**. Mac: **Apple Silicon** (Metal).
+            First launch downloads the on-device voice model (~1.6 GB), then runs fully offline.
