@@ -8,6 +8,8 @@ export const startRecording  = ()                  => invoke<void>("start_record
 export const recordingStatus = ()                  => invoke<MicStatus | null>("recording_status");
 export const stopRecording   = ()                  => invoke<string>("stop_recording");        // → wav path
 export const transcribe      = (audioPath: string) => invoke<Transcript>("transcribe", { audioPath });
+// Playback: read a retained WAV as hex (webview plays it via a blob URL — blob: is CSP-allowed).
+export const readAudioHex    = (path: string)      => invoke<string>("read_audio_file", { path });
 
 // 03 / 05 records (bodies land in Phase 2/3/5).
 export const saveRecord   = (rec: NewRecordInput)                          => invoke<string>("save_record", { rec });
