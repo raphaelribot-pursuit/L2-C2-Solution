@@ -170,16 +170,16 @@ pub fn get_record(conn: &Connection, key: &[u8; 32], id: &str) -> Result<RecordW
 
     let mut stmt = conn
         .prepare(
-            "SELECT version, created_at, author, reason, transcript, narrative, fields_json, flags_json, status
+            "SELECT version, created_at, author, reason, transcript, narrative, fields_json, flags_json, status, audio_path
              FROM record_versions WHERE record_id = ?1 ORDER BY version ASC",
         )
         .map_err(|e| e.to_string())?;
-    type Row = (i64, String, String, Option<String>, Option<String>, Option<String>, Option<String>, Option<String>, String);
+    type Row = (i64, String, String, Option<String>, Option<String>, Option<String>, Option<String>, Option<String>, String, Option<String>);
     let raw: Vec<Row> = stmt
         .query_map(params![id], |r| {
             Ok((
                 r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?,
-                r.get(5)?, r.get(6)?, r.get(7)?, r.get(8)?,
+                r.get(5)?, r.get(6)?, r.get(7)?, r.get(8)?, r.get(9)?,
             ))
         })
         .map_err(|e| e.to_string())?
@@ -191,7 +191,7 @@ pub fn get_record(conn: &Connection, key: &[u8; 32], id: &str) -> Result<RecordW
     }
 
     let mut versions = Vec::with_capacity(raw.len());
-    for (version, created_at, author, reason, transcript, narrative, fields_json, flags_json, status) in raw {
+    for (version, created_at, author, reason, transcript, narrative, fields_json, flags_json, status, audio_path) in raw {
         versions.push(json!({
             "version": version,
             "createdAt": created_at,
@@ -202,6 +202,7 @@ pub fn get_record(conn: &Connection, key: &[u8; 32], id: &str) -> Result<RecordW
             "fieldsJson": dec_opt(key, fields_json)?,
             "flagsJson": flags_json, // plain
             "status": status,
+            "audioPath": audio_path, // plain path to the retained WAV (null after the retention purge)
         }));
     }
 

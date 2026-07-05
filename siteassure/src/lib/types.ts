@@ -41,6 +41,7 @@ export interface RecordFields {
 export interface RecordVersion {
   version: number; createdAt: string; author: string; reason?: string;
   transcript: string; narrative: string; fields: RecordFields; flags: SafetyFlag[];
+  audioPath?: string;            // retained WAV path (v1 only; null once purged by retention)
 }
 
 export interface RecordWithHistory {
