@@ -1,8 +1,7 @@
 # Reusable installer builder — called by the stable release + nightly workflows.
-# Builds 3 labeled installers and uploads them as artifacts:
-#   Windows-CPU, Windows-Vulkan (GPU: AMD/Intel/NVIDIA via Vulkan), macOS-AppleSilicon (Metal).
-# CUDA is NOT built here — its VS-integration is finicky on the latest runner image; it's added to
-# stable releases from a local build. Vulkan already gives GPU acceleration on NVIDIA too.
+# Builds 4 labeled installers and uploads them as artifacts:
+#   Windows-CPU, Windows-Vulkan (GPU: AMD/Intel/NVIDIA), Windows-NVIDIA-CUDA (CUDA 13.2), macOS (Metal).
+# fail-fast is off + callers publish with if:always(), so a flaky GPU leg never blocks the others.
 name: _build-installers
 
 on:
@@ -35,6 +34,13 @@ jobs:
             bundle_dir: target/release/bundle/nsis
             ext: exe
             out: SiteAssure-Windows-Vulkan-x64-setup.exe
+          - os: windows-latest
+            label: Windows-NVIDIA-CUDA
+            cuda: true
+            tauri_args: "-- --features gpu-cuda"
+            bundle_dir: target/release/bundle/nsis
+            ext: exe
+            out: SiteAssure-Windows-NVIDIA-CUDA-x64-setup.exe
           - os: macos-14            # Apple Silicon; Metal auto-enabled on macOS
             label: macOS-AppleSilicon
             tauri_args: ""
@@ -66,6 +72,17 @@ jobs:
         if: matrix.vulkan
         shell: pwsh
         run: ./scripts/patch-vulkan-cmake.ps1
+      # ── CUDA-only setup (NVIDIA). CUDA 13.2 ships the VS 2026 integration the runner needs. ──
+      - name: MSVC dev env
+        if: matrix.cuda
+        uses: ilammy/msvc-dev-cmd@v1
+      - name: Install CUDA Toolkit
+        if: matrix.cuda
+        uses: Jimver/cuda-toolkit@v0.2.35
+        with:
+          cuda: "13.2.0"
+          method: network
+          sub-packages: '["nvcc","cudart","cublas","cublas_dev","visual_studio_integration"]'
       # ──────────────────────────────────────────────────────────────────
       - run: npm install
       - name: Build (${{ matrix.label }})
