@@ -1,14 +1,16 @@
 // 03 Review & structure — matches FIG 3: labeled DATE/SITE/CREW/TRADE rows with inline edit,
 // Cleaned/Raw narrative toggle, "AI summary — shown alongside the raw transcript" caption,
 // and a "Listen to original audio" affordance.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import EditRoundedIcon from "@mui/icons-material/EditRounded";
 import PlayArrowRoundedIcon from "@mui/icons-material/PlayArrowRounded";
+import PauseRoundedIcon from "@mui/icons-material/PauseRounded";
 import { Box, Button, IconButton, InputBase, MenuItem, Paper, Select, Stack, ToggleButton, ToggleButtonGroup, Typography } from "@mui/material";
 import ScreenShell, { type NavTab } from "../components/ScreenShell";
 import type { Draft, DraftFields } from "../lib/types";
 import { autoParseFields } from "../lib/transcriptParse";
 import { tradeStats } from "../lib/tradeStats";
+import { readAudioHex } from "../lib/api";
 const MONO = "'IBM Plex Mono', 'Roboto Mono', ui-monospace, monospace";
 
 // Date/site/crew stay free text; Trade is a picker (rendered below) so the stored value is a real
@@ -74,6 +76,30 @@ export default function ConfirmScreen({ draft, setDraft, onNext, onBack, onNav }
   const tradeKey = f.tradeNaics && tradeStats.trades[f.tradeNaics] ? f.tradeNaics : "";
   const selectedTrade = tradeKey ? tradeStats.trades[tradeKey] : undefined;
   const rareTrade = !!selectedTrade && (selectedTrade.small_sample || selectedTrade.inspections < RARE_INSPECTED);
+
+  // Audio playback — read the retained WAV as hex, play via a blob URL (blob: is CSP-allowed).
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const audioUrl = useRef<string | undefined>(undefined);
+  const [playing, setPlaying] = useState(false);
+  useEffect(() => () => { if (audioUrl.current) URL.revokeObjectURL(audioUrl.current); }, []);
+
+  const togglePlay = async () => {
+    const el = audioRef.current;
+    if (!draft.audioPath || !el) return;
+    try {
+      if (!audioUrl.current) {
+        const hexStr = await readAudioHex(draft.audioPath);
+        const bytes = new Uint8Array(hexStr.length / 2);
+        for (let i = 0; i < bytes.length; i++) bytes[i] = parseInt(hexStr.slice(i * 2, i * 2 + 2), 16);
+        audioUrl.current = URL.createObjectURL(new Blob([bytes], { type: "audio/wav" }));
+        el.src = audioUrl.current;
+      }
+      if (playing) { el.pause(); setPlaying(false); }
+      else { await el.play(); setPlaying(true); }
+    } catch {
+      setPlaying(false);
+    }
+  };
 
   useEffect(() => {
     const parsed = autoParseFields(`${draft.transcript} ${draft.narrative}`.trim(), draft.fields as any);
@@ -184,9 +210,10 @@ export default function ConfirmScreen({ draft, setDraft, onNext, onBack, onNav }
           )}
 
           {draft.audioPath && (
-            <Stack direction="row" alignItems="center" spacing={0.75} sx={{ mt: 2, cursor: "pointer", color: "primary.main" }}>
-              <PlayArrowRoundedIcon fontSize="small" />
-              <Typography variant="body2" sx={{ fontWeight: 600 }}>Listen to original audio</Typography>
+            <Stack direction="row" alignItems="center" spacing={0.75} onClick={togglePlay} sx={{ mt: 2, cursor: "pointer", color: "primary.main" }}>
+              {playing ? <PauseRoundedIcon fontSize="small" /> : <PlayArrowRoundedIcon fontSize="small" />}
+              <Typography variant="body2" sx={{ fontWeight: 600 }}>{playing ? "Playing… tap to pause" : "Listen to original audio"}</Typography>
+              <audio ref={audioRef} onEnded={() => setPlaying(false)} style={{ display: "none" }} />
             </Stack>
           )}
         </Paper>

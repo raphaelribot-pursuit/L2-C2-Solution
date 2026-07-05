@@ -49,6 +49,7 @@ fn main() {
             commands::start_recording,
             commands::recording_status,
             commands::stop_recording,
+            commands::read_audio_file,
             commands::save_record,
             commands::amend_record,
             commands::get_record,

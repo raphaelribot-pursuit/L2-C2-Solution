@@ -154,6 +154,22 @@ pub fn stop_recording(
     Ok(result.path.to_string_lossy().into_owned())
 }
 
+/// 02/03 Playback: read a retained WAV as hex so the webview can play it via a blob URL (blob: is
+/// already allowed by the CSP, so no asset-protocol config needed). Path must be an existing file;
+/// size-capped to keep the IPC payload sane (a demo-length clip is a few MB).
+#[tauri::command]
+pub fn read_audio_file(path: String) -> Result<String, String> {
+    let p = Path::new(&path);
+    if !p.is_file() {
+        return Err(format!("audio file not found: {path}"));
+    }
+    let bytes = std::fs::read(p).map_err(|e| e.to_string())?;
+    if bytes.len() > 50 * 1024 * 1024 {
+        return Err("audio file too large to play back".into());
+    }
+    Ok(hex::encode(bytes))
+}
+
 // ── Records + audit (Phase 2). amend_record lands in Phase 5. ───────────────────────────────
 
 /// 03 Confirm & save: persist a new record (version 1) + write the 'create' audit entry.
