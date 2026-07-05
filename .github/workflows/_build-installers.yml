@@ -1,0 +1,81 @@
+# Reusable installer builder — called by the stable release + nightly workflows.
+# Builds 3 labeled installers and uploads them as artifacts:
+#   Windows-CPU, Windows-Vulkan (GPU: AMD/Intel/NVIDIA via Vulkan), macOS-AppleSilicon (Metal).
+# CUDA is NOT built here — its VS-integration is finicky on the latest runner image; it's added to
+# stable releases from a local build. Vulkan already gives GPU acceleration on NVIDIA too.
+name: _build-installers
+
+on:
+  workflow_call: {}
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: siteassure
+
+jobs:
+  bundle:
+    name: ${{ matrix.label }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            label: Windows-CPU
+            tauri_args: ""
+            bundle_dir: target/release/bundle/nsis
+            ext: exe
+            out: SiteAssure-Windows-CPU-x64-setup.exe
+          - os: windows-latest
+            label: Windows-Vulkan
+            vulkan: true
+            tauri_args: "-- --features gpu-vulkan"
+            bundle_dir: target/release/bundle/nsis
+            ext: exe
+            out: SiteAssure-Windows-Vulkan-x64-setup.exe
+          - os: macos-14            # Apple Silicon; Metal auto-enabled on macOS
+            label: macOS-AppleSilicon
+            tauri_args: ""
+            bundle_dir: target/release/bundle/dmg
+            ext: dmg
+            out: SiteAssure-macOS-AppleSilicon.dmg
+    runs-on: ${{ matrix.os }}
+    env:
+      WISPER_EP_BUILD_ROOT: C:\wisper-build   # space-free ExternalProject root for the Vulkan shader-gen
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install CMake (whisper.cpp build dep)
+        uses: lukka/get-cmake@latest
+      # ── Vulkan-only setup ─────────────────────────────────────────────
+      - name: Install Vulkan SDK
+        if: matrix.vulkan
+        uses: humbletim/install-vulkan-sdk@v1.2
+        with:
+          version: 1.4.309.0
+          cache: true
+      - name: Fetch whisper-rs-sys (for the Vulkan CMake patch)
+        if: matrix.vulkan
+        run: cargo fetch --manifest-path wisper-core/Cargo.toml
+      - name: Patch ggml-vulkan CMake (inherit generator + space-free prefix)
+        if: matrix.vulkan
+        shell: pwsh
+        run: ./scripts/patch-vulkan-cmake.ps1
+      # ──────────────────────────────────────────────────────────────────
+      - run: npm install
+      - name: Build (${{ matrix.label }})
+        run: npm run tauri -- build ${{ matrix.tauri_args }}
+      - name: Label artifact
+        shell: bash
+        run: cp "$(ls ${{ matrix.bundle_dir }}/*.${{ matrix.ext }} | head -1)" "../${{ matrix.out }}"
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.label }}
+          path: ${{ matrix.out }}
+          if-no-files-found: error
