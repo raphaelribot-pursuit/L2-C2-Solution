@@ -1,0 +1,42 @@
+# NIGHTLY release: builds master every night (and on manual dispatch) and publishes a single,
+# rolling pre-release tagged `siteassure-nightly` (always points at the latest master build).
+# Use the "Run workflow" button on the Actions tab to trigger one on demand.
+name: SiteAssure Nightly
+
+on:
+  schedule:
+    - cron: "0 7 * * *"   # 07:00 UTC daily
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    uses: ./.github/workflows/_build-installers.yml
+
+  publish:
+    name: Roll nightly pre-release
+    needs: build
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+      - name: Publish rolling nightly
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          # Replace the previous nightly (release + tag) so `siteassure-nightly` always = latest master.
+          gh release delete siteassure-nightly -R "${{ github.repository }}" --yes --cleanup-tag || true
+          sleep 3
+          gh release create siteassure-nightly -R "${{ github.repository }}" \
+            --prerelease \
+            --target "${{ github.sha }}" \
+            --title "SiteAssure Nightly ($(date -u +%Y-%m-%d))" \
+            --notes "Automated nightly build from master @ ${{ github.sha }}. Pre-release, unsigned. Windows: Vulkan (GPU, any vendor) or CPU. Mac: Apple Silicon .dmg. First launch downloads the on-device model." \
+            dist/*/*

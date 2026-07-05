@@ -1,84 +1,24 @@
-# Build SiteAssure installers on a tag and publish a GitHub Release with clearly-labeled files.
-# Tag prefix is `siteassure-v*` (NOT `v*`) so this never collides with the vendored wisper release.
-# Cut a release:  git tag siteassure-v0.1.4 && git push origin siteassure-v0.1.4
-name: SiteAssure Release
+# STABLE release: cut on a `siteassure-v*` tag. Builds the installers (reusable workflow) and
+# publishes a normal (Latest) GitHub Release.  Cut one:  git tag siteassure-v0.1.5 && git push origin siteassure-v0.1.5
+# Note: the CUDA installer is added to stable releases from a local build (see the release notes);
+# the automated matrix ships CPU + Vulkan + macOS.
+name: SiteAssure Release (stable)
 
 on:
   push:
     tags: ["siteassure-v*"]
-  workflow_dispatch: {}
 
 permissions:
   contents: write
 
-defaults:
-  run:
-    working-directory: siteassure
-
 jobs:
-  bundle:
-    name: ${{ matrix.label }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: windows-latest
-            label: Windows-CPU
-            tauri_args: ""
-            bundle_dir: target/release/bundle/nsis
-            ext: exe
-            out: SiteAssure-Windows-CPU-x64-setup.exe
-          - os: windows-latest
-            label: Windows-NVIDIA-CUDA
-            tauri_args: "-- --features gpu-cuda"
-            cuda: true
-            bundle_dir: target/release/bundle/nsis
-            ext: exe
-            out: SiteAssure-Windows-NVIDIA-CUDA-x64-setup.exe
-          - os: macos-14            # Apple Silicon (aarch64); Metal is auto-enabled on macOS
-            label: macOS-AppleSilicon
-            tauri_args: ""
-            bundle_dir: target/release/bundle/dmg
-            ext: dmg
-            out: SiteAssure-macOS-AppleSilicon.dmg
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-      - name: Install CMake (whisper.cpp build dep)
-        uses: lukka/get-cmake@latest
-      # CUDA build only: set up the MSVC dev env + install the CUDA toolkit (nvcc/cublas).
-      - name: MSVC dev env
-        if: matrix.cuda
-        uses: ilammy/msvc-dev-cmd@v1
-      - name: Install CUDA Toolkit
-        if: matrix.cuda
-        uses: Jimver/cuda-toolkit@v0.2.35
-        with:
-          cuda: "12.6.0"
-          method: network
-          sub-packages: '["nvcc","cudart","cublas","cublas_dev","visual_studio_integration"]'
-      - run: npm install
-      # Default build = CPU (universal) / Metal on macOS. CUDA leg adds `--features gpu-cuda`.
-      - name: Build (${{ matrix.label }})
-        run: npm run tauri -- build ${{ matrix.tauri_args }}
-      - name: Label artifact
-        shell: bash
-        run: cp "$(ls ${{ matrix.bundle_dir }}/*.${{ matrix.ext }} | head -1)" "../${{ matrix.out }}"
-      - name: Upload
-        uses: actions/upload-artifact@v4
-        with:
-          name: ${{ matrix.label }}
-          path: ${{ matrix.out }}
-          if-no-files-found: error
+  build:
+    uses: ./.github/workflows/_build-installers.yml
 
-  release:
-    name: Publish GitHub Release
-    needs: bundle
-    if: ${{ always() }}   # publish whatever built, even if one leg (e.g. CUDA) fails
+  publish:
+    name: Publish stable release
+    needs: build
+    if: ${{ always() }}   # publish whatever built, even if one leg fails
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -86,22 +26,27 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: dist
-      - name: Publish
+      - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           files: dist/**/*
           generate_release_notes: true
           fail_on_unmatched_files: false
+          prerelease: false
+          make_latest: true
           body: |
             ## SiteAssure — download the build for your machine
 
             | Your machine | Download |
             |---|---|
-            | **Windows + NVIDIA GPU** (fastest — GPU transcription) | `SiteAssure-Windows-NVIDIA-CUDA-x64-setup.exe` |
-            | **Windows, no NVIDIA GPU** | `SiteAssure-Windows-CPU-x64-setup.exe` |
+            | **Windows + any GPU** (fast — Vulkan works on NVIDIA/AMD/Intel) | `SiteAssure-Windows-Vulkan-x64-setup.exe` |
+            | **Windows, no GPU / fallback** | `SiteAssure-Windows-CPU-x64-setup.exe` |
+            | **Windows + NVIDIA (max perf, CUDA)** | `SiteAssure-Windows-NVIDIA-CUDA-x64-setup.exe`* |
             | **Mac (Apple Silicon)** | `SiteAssure-macOS-AppleSilicon.dmg` |
 
-            First launch downloads the voice model (~1.6 GB) + audio tools — needs internet once, then runs fully offline.
-            Unsigned build: on Windows, SmartScreen → *More info → Run anyway*; on macOS, right-click the app → *Open*.
+            *CUDA build is attached from a local build (CI runner toolchain doesn't yet match CUDA).*
+
+            First launch downloads the voice model (~1.6 GB) + audio tools — needs internet once, then runs offline.
+            Unsigned build: Windows SmartScreen → *More info → Run anyway*; macOS → right-click the app → *Open*.
 
             Speak it. Flag it. Prove it.
