@@ -2,6 +2,18 @@
 
 Locked **2026-06-28**. Demo **Sun 2026-07-05**. 6 build days (Mon 6/29 → Sat 7/4) + demo day.
 
+## Current status (2026-07-05, post-demo)
+
+**Shipped + offline-validated on both machines (airplane mode).** Stable **`siteassure-v0.1.4`** is the
+demo build (4 labeled installers: Windows CPU / Vulkan / CUDA + macOS). CI builds all four green via the
+reusable builder; **stable** cuts on `siteassure-v*` tags, **nightly** rolls daily to `siteassure-nightly`.
+
+**Now in the post-demo hardening phase — nightly-only.** Stable is frozen at v0.1.4; fixes land on
+`master` → nightly and are tracked in [`docs/FIXES_ROADMAP.md`](./docs/FIXES_ROADMAP.md) (tasks #19–27).
+Release history: [`CHANGELOG.md`](./CHANGELOG.md).
+
+The build plan below is the original P0 phase plan (kept for reference — all build phases complete).
+
 **Owners:** **(A)** Aisling — Rust/Tauri (transcribe · SQLite · audit) · **(R)** Raphael — React/MUI screens · **(pair)** both.
 **Source:** `[reuse]` fold wisper · `[reuse-own]` SiteAssure scaffold · `[new]` write.
 

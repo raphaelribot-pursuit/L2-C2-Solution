@@ -1,0 +1,50 @@
+# Changelog
+
+All notable changes to SiteAssure. Format based on [Keep a Changelog](https://keepachangelog.com).
+Stable releases are tagged `siteassure-v*`; ongoing work ships to the rolling `siteassure-nightly` pre-release.
+
+## [Unreleased] — nightly (`siteassure-nightly`)
+
+Tracked in [`docs/FIXES_ROADMAP.md`](./docs/FIXES_ROADMAP.md). Post-demo code-review fixes land here first.
+
+- _(pending)_ audit head-anchor mandatory; `list_records` open-flag counts; Dashboard real numbers;
+  transactional DB writes; audio-path restriction; empty-capture guard; amend-diff baseline; NIT sweep.
+
+## [0.1.4] — 2026-07-05
+
+### Fixed
+- **macOS crash on launch** — `dyld: Library not loaded: liblzma.5.dylib`. Statically link liblzma
+  (`xz2 = { features = ["static"] }`) so the app carries no external liblzma dependency. Runs on any
+  Mac with no Homebrew step.
+
+### Added
+- **Labeled multi-installer release** — `Windows-CPU`, `Windows-NVIDIA-CUDA`, `Windows-Vulkan`, `macOS-AppleSilicon`.
+- **CI release channels** — reusable builder (`_build-installers.yml`); **stable** on `siteassure-v*` tags,
+  **nightly** daily + on-demand (`siteassure-nightly`).
+- **Windows Vulkan installer** built in CI via the `ggml-vulkan` CMake patch + space-free ExternalProject root.
+- **Windows CUDA installer** built in CI (CUDA 13.2 full toolkit — VS 2026 integration + `crt` headers).
+
+## [0.1.3] — 2026-07-05
+
+### Fixed
+- Record view audio playback (original WAV via hex → blob URL); record `kindLabel` mapping.
+
+## [0.1.2] — 2026-07-05
+
+### Fixed
+- Audio playback wired in Confirm (`read_audio_file` hex → blob URL; was a dead placeholder).
+- CI: ignore `RUSTSEC-2026-0195` (quick-xml, Tauri build-dep — no runtime surface).
+
+## [0.1.1] — 2026-07-05
+
+### Fixed
+- Setup hang — `setup_status` checked the Base tier while download fetches Large-v3-Turbo; now keys off
+  `!installed.is_empty()`.
+- Windows console popup on launch — `#![windows_subsystem = "windows"]`.
+
+## [0.1.0] — 2026-07-04
+
+Initial demo release: offline voice capture → on-device transcription (whisper.cpp) → structure →
+OSHA safety flags → amendable, hash-chained audited records. Windows + macOS installers.
+Full v2.2 feature set (flags v2.2, resolve-with-proof, per-site open-flags, trade-aware prompting,
+WAV retention).
