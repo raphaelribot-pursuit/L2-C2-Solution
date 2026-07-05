@@ -22,6 +22,7 @@ Wisper Clone PRD*.docx
 !QA-CHECKLIST.md
 !docs/
 !docs/*.md
+!**/docs/FIXES_ROADMAP.md
 !_partner-review/
 !_partner-review/*.md
 _partner-review/*.bundle
