@@ -82,7 +82,8 @@ jobs:
         with:
           cuda: "13.2.0"
           method: network
-          sub-packages: '["nvcc","cudart","cublas","cublas_dev","visual_studio_integration"]'
+          # Full toolkit (no sub-package restriction): CUDA 13.x is modular and a trimmed set
+          # omits crt/host_config.h -> nvcc fails "Cannot open include file: 'crt/host_config.h'".
       # ──────────────────────────────────────────────────────────────────
       - run: npm install
       - name: Build (${{ matrix.label }})
