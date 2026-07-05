@@ -1,6 +1,6 @@
 // 05 Record & audit history — audit verified banner, version timeline, before/after diff,
 // amend with required reason. No imports from theme.ts (safe against old/new theme mismatch).
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Box, Button, Chip, CircularProgress, Dialog, DialogActions, DialogContent,
   DialogContentText, DialogTitle, Divider, Paper, Stack, TextField, Typography,
@@ -10,8 +10,10 @@ import GppMaybeIcon from "@mui/icons-material/GppMaybe";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import BlockRoundedIcon from "@mui/icons-material/BlockRounded";
 import FiberManualRecordRoundedIcon from "@mui/icons-material/FiberManualRecordRounded";
+import PlayArrowRoundedIcon from "@mui/icons-material/PlayArrowRounded";
+import PauseRoundedIcon from "@mui/icons-material/PauseRounded";
 import ScreenShell, { type NavTab } from "../components/ScreenShell";
-import { getRecord, amendRecord, voidRecord, resolveFlag, startRecording, stopRecording, transcribe } from "../lib/api";
+import { getRecord, amendRecord, voidRecord, resolveFlag, startRecording, stopRecording, transcribe, readAudioHex } from "../lib/api";
 import { diffText } from "../lib/diff";
 import type { RecordWithHistory, SafetyFlag } from "../lib/types";
 
@@ -103,6 +105,34 @@ export default function RecordScreen({ id, onHome, onNav }: { id: string; onHome
     if (!raw) return [];
     try { return JSON.parse(raw) as SafetyFlag[]; } catch { return []; }
   }, [current]);
+
+  // Original recording — playback of the retained WAV (from v1). readAudioHex -> blob URL (CSP-safe).
+  const originalAudioPath = rec?.versions.find((v) => v.audioPath)?.audioPath;
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const audioUrl = useRef<string | undefined>(undefined);
+  const [playing, setPlaying] = useState(false);
+  const [audioErr, setAudioErr] = useState(false);
+  useEffect(() => () => { if (audioUrl.current) URL.revokeObjectURL(audioUrl.current); }, []);
+
+  const togglePlay = async () => {
+    const el = audioRef.current;
+    if (!originalAudioPath || !el) return;
+    setAudioErr(false);
+    try {
+      if (!audioUrl.current) {
+        const hexStr = await readAudioHex(originalAudioPath);
+        const bytes = new Uint8Array(hexStr.length / 2);
+        for (let i = 0; i < bytes.length; i++) bytes[i] = parseInt(hexStr.slice(i * 2, i * 2 + 2), 16);
+        audioUrl.current = URL.createObjectURL(new Blob([bytes], { type: "audio/wav" }));
+        el.src = audioUrl.current;
+      }
+      if (playing) { el.pause(); setPlaying(false); }
+      else { await el.play(); setPlaying(true); }
+    } catch {
+      setPlaying(false);
+      setAudioErr(true); // e.g. purged by the retention window
+    }
+  };
 
   const doResolve = async () => {
     if (!resolveTarget) return;
@@ -259,6 +289,17 @@ export default function RecordScreen({ id, onHome, onNav }: { id: string; onHome
               </Typography>
             </Stack>
           </Paper>
+
+          {/* Original recording — playback of the retained WAV (the tamper-proof backup). */}
+          {originalAudioPath && (
+            <Stack direction="row" alignItems="center" spacing={0.75} onClick={togglePlay} sx={{ mt: 1.5, cursor: "pointer", color: audioErr ? "text.secondary" : "primary.main" }}>
+              {playing ? <PauseRoundedIcon fontSize="small" /> : <PlayArrowRoundedIcon fontSize="small" />}
+              <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                {audioErr ? "Original audio no longer retained" : playing ? "Playing… tap to pause" : "Listen to original audio"}
+              </Typography>
+              <audio ref={audioRef} onEnded={() => setPlaying(false)} style={{ display: "none" }} />
+            </Stack>
+          )}
         </Paper>
 
         {/* ── Version timeline ── */}
