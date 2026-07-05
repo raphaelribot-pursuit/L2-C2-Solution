@@ -25,7 +25,10 @@ uuid = { version = "1", features = ["v4"] }
 ureq = { version = "2.12", default-features = false, features = ["tls"] }
 zip = "2.2"
 tar = "0.4"
-xz2 = "0.1"
+# Statically link liblzma (build it from source) so the app has NO external liblzma dependency.
+# Without this, macOS builds link the CI runner's Homebrew /opt/homebrew liblzma.5.dylib, which
+# isn't present on other Macs -> dyld "Library not loaded" crash at launch.
+xz2 = { version = "0.1", features = ["static"] }
 sysinfo = "0.33"
 whisper-rs = { version = "0.16", default-features = false }
 
