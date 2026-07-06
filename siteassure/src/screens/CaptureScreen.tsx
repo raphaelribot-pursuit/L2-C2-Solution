@@ -65,6 +65,11 @@ export default function CaptureScreen({ draft, setDraft, onDone, onBack, onNav }
       const path = await stopRecording();
       setBusy("Transcribing on-device…");
       const t = await transcribe(path);
+      if (!t.text.trim()) {
+        setErr("No speech detected — nothing was transcribed. Try recording again.");
+        setBusy(undefined);
+        return; // don't advance to save a contentless record
+      }
       const narrative = cleanSegments(t.segments) || t.text;
       setLiveSnippet(t.text);
       setDraft({ ...draft, audioPath: path, transcript: t.text, segments: t.segments, narrative });
