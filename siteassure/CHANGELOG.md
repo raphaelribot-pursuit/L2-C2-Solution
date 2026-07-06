@@ -13,10 +13,15 @@ Tracked in [`docs/FIXES_ROADMAP.md`](./docs/FIXES_ROADMAP.md). Post-demo code-re
 - **DB writes are transactional** — `save_record` / `amend_record` / `resolve_flag` / `void_record`
   wrap their record + audit writes in one transaction, so a crash mid-write can't desync
   `audit_head.count` and produce a false "tampering detected" (task #22).
+- **Records list shows open-flag counts** — `list_records` now returns `openFlagCount` (open flags on
+  the current version), so the "N flags" badges render on Home + Records (task #20).
+- **Dashboard shows real numbers** — dropped the fabricated "142 records"; shows the real on-device
+  count and surfaces a load-error banner instead of silently zeroing (task #21).
+- **Empty capture is blocked** — a silent recording (no transcript) no longer advances to save a
+  contentless record; the user is prompted to record again (task #26).
 
 ### Pending
-- `list_records` open-flag counts; Dashboard real numbers; audio-path restriction; WAV read cap;
-  amend-diff baseline; empty-capture guard; NIT sweep (tasks #20–21, #23–27).
+- audio-path restriction; WAV read cap; amend-diff baseline; NIT sweep (tasks #23–25, #27).
 
 ## [0.1.4] — 2026-07-05
 

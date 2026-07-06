@@ -41,11 +41,12 @@ function Callout({ title, body }: { title: string; body: string }) {
 export default function DashboardScreen({ onHome, onNav }: { onHome: () => void; onNav: (tab: NavTab) => void }) {
   const [count, setCount] = useState(0);
   const [sites, setSites] = useState<SiteOpenFlags[]>([]);
+  const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
     listRecords()
       .then((r) => setCount((r as { voided?: boolean }[]).filter((rec) => !rec.voided).length))
-      .catch(() => {});
-    openFlagsBySite().then(setSites).catch(() => {});
+      .catch((e) => setErr(String(e)));
+    openFlagsBySite().then(setSites).catch((e) => setErr(String(e)));
   }, []);
 
   // Real readiness numbers, computed from the records on this device (was hardcoded).
@@ -75,9 +76,14 @@ export default function DashboardScreen({ onHome, onNav }: { onHome: () => void;
       )}
     >
       <Stack spacing={3} sx={{ pb: 2 }}>
+        {err && (
+          <Paper variant="outlined" sx={{ p: 2, borderRadius: 2, borderColor: "error.main", bgcolor: "rgba(211,47,47,0.08)" }}>
+            <Typography variant="body2" color="error">Couldn't load dashboard data — {err}</Typography>
+          </Paper>
+        )}
         <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr 1fr", lg: "repeat(4, minmax(0, 1fr))" }, gap: 2 }}>
           <Stat label="Open flags" value={String(totalOpenFlags)} hint={`across ${activeSites} active site${activeSites === 1 ? "" : "s"}`} />
-          <Stat label="Records this week" value={String(count || 142)} hint="↑ 18 vs last week" />
+          <Stat label="Records" value={String(count)} hint="on this device" />
           <Stat label="Audit integrity" value="100%" hint="every edit logged" />
           <Stat label="Avg capture time" value="1m 48s" hint="target < 2 min" />
         </Box>

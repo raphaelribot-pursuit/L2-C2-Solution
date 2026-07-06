@@ -124,31 +124,57 @@ pub fn save_record(conn: &Connection, key: &[u8; 32], rec: &NewRecord, now: &str
     Ok(id)
 }
 
+/// Count flags still open (status not 'resolved'/'dismissed') in a stored flags_json array.
+/// flags_json is stored PLAIN (safety codes, not PII). Shared by list_records + open_flags_by_site.
+fn count_open_flags(flags_json: Option<&str>) -> i64 {
+    let mut n = 0;
+    if let Ok(Value::Array(arr)) = serde_json::from_str::<Value>(flags_json.unwrap_or("[]")) {
+        for f in arr {
+            let status = f.get("status").and_then(|s| s.as_str()).unwrap_or("open");
+            if status != "resolved" && status != "dismissed" {
+                n += 1;
+            }
+        }
+    }
+    n
+}
+
 /// 01 Records list (newest first). Reads only non-secret columns (id/kind/time/site/trade),
-/// plus `voided` so callers can filter deleted records out of normal views.
+/// plus `voided` and `openFlagCount` (open flags on the CURRENT version) so the list can badge
+/// records that still have unresolved hazards.
 pub fn list_records(conn: &Connection) -> Result<Vec<Value>, String> {
     let mut stmt = conn
         .prepare(
-            "SELECT id, kind, created_at, current_ver, site, trade_naics, voided
-             FROM records ORDER BY created_at DESC",
+            "SELECT r.id, r.kind, r.created_at, r.current_ver, r.site, r.trade_naics, r.voided, rv.flags_json
+             FROM records r
+             LEFT JOIN record_versions rv ON rv.record_id = r.id AND rv.version = r.current_ver
+             ORDER BY r.created_at DESC",
         )
         .map_err(|e| e.to_string())?;
+    type Row = (String, String, String, i64, Option<String>, Option<String>, i64, Option<String>);
     let rows = stmt
         .query_map([], |r| {
-            Ok(json!({
-                "id": r.get::<_, String>(0)?,
-                "kind": r.get::<_, String>(1)?,
-                "createdAt": r.get::<_, String>(2)?,
-                "currentVersion": r.get::<_, i64>(3)?,
-                "site": r.get::<_, Option<String>>(4)?,
-                "tradeNaics": r.get::<_, Option<String>>(5)?,
-                "voided": r.get::<_, i64>(6)? != 0,
-            }))
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?))
         })
         .map_err(|e| e.to_string())?
-        .collect::<rusqlite::Result<Vec<Value>>>()
+        .collect::<rusqlite::Result<Vec<Row>>>()
         .map_err(|e| e.to_string())?;
-    Ok(rows)
+    let out = rows
+        .into_iter()
+        .map(|(id, kind, created_at, current_ver, site, trade_naics, voided, flags_json)| {
+            json!({
+                "id": id,
+                "kind": kind,
+                "createdAt": created_at,
+                "currentVersion": current_ver,
+                "site": site,
+                "tradeNaics": trade_naics,
+                "voided": voided != 0,
+                "openFlagCount": count_open_flags(flags_json.as_deref()),
+            })
+        })
+        .collect();
+    Ok(out)
 }
 
 /// 05 Record + decrypted version history + audit-verify result. Also returns the top-level
@@ -442,14 +468,7 @@ pub fn open_flags_by_site(conn: &Connection) -> Result<Vec<Value>, String> {
     for (site, flags_json) in rows {
         let entry = agg.entry(site).or_insert((0, 0));
         entry.1 += 1;
-        if let Ok(Value::Array(arr)) = serde_json::from_str::<Value>(flags_json.as_deref().unwrap_or("[]")) {
-            for f in arr {
-                let status = f.get("status").and_then(|s| s.as_str()).unwrap_or("open");
-                if status != "resolved" && status != "dismissed" {
-                    entry.0 += 1;
-                }
-            }
-        }
+        entry.0 += count_open_flags(flags_json.as_deref());
     }
     let mut out: Vec<Value> = agg
         .into_iter()
