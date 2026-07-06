@@ -1,5 +1,8 @@
 # SiteAssure — Fixes Roadmap (post-demo)
 
+> **✅ COMPLETE (2026-07-06)** — all items below (#19–27) fixed on nightly across PRs #27–30.
+> See [`CHANGELOG.md`](../CHANGELOG.md) Unreleased.
+
 Source: code review 2026-07-05 (full Rust core + priority React screens). No demo-blocking bug found;
 the items below are real bugs + risks surfaced after the app went offline-validated on both machines.
 

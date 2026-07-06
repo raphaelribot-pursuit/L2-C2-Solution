@@ -81,6 +81,7 @@ export default function ConfirmScreen({ draft, setDraft, onNext, onBack, onNav }
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const audioUrl = useRef<string | undefined>(undefined);
   const [playing, setPlaying] = useState(false);
+  const [audioErr, setAudioErr] = useState<string>();
   useEffect(() => () => { if (audioUrl.current) URL.revokeObjectURL(audioUrl.current); }, []);
 
   const togglePlay = async () => {
@@ -95,9 +96,10 @@ export default function ConfirmScreen({ draft, setDraft, onNext, onBack, onNav }
         el.src = audioUrl.current;
       }
       if (playing) { el.pause(); setPlaying(false); }
-      else { await el.play(); setPlaying(true); }
+      else { setAudioErr(undefined); await el.play(); setPlaying(true); }
     } catch {
       setPlaying(false);
+      setAudioErr("Couldn't play the original audio — it may no longer be available.");
     }
   };
 
@@ -215,6 +217,9 @@ export default function ConfirmScreen({ draft, setDraft, onNext, onBack, onNav }
               <Typography variant="body2" sx={{ fontWeight: 600 }}>{playing ? "Playing… tap to pause" : "Listen to original audio"}</Typography>
               <audio ref={audioRef} onEnded={() => setPlaying(false)} style={{ display: "none" }} />
             </Stack>
+          )}
+          {audioErr && (
+            <Typography variant="caption" color="error" sx={{ display: "block", mt: 0.5 }}>{audioErr}</Typography>
           )}
         </Paper>
 

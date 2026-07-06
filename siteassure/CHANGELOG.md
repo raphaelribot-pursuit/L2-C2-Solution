@@ -27,9 +27,12 @@ Tracked in [`docs/FIXES_ROADMAP.md`](./docs/FIXES_ROADMAP.md). Post-demo code-re
 - **Amend diff baseline fixed** — the Before/after preview now diffs against the current (latest)
   version, matching what the backend carries forward; previously it used two versions back and
   mismatched once a record had been re-amended (task #25).
+- **Polish (NIT sweep)** — Confirm surfaces an audio-playback error instead of failing silently;
+  Dashboard shows real audit integrity (chain-verified) + entry count instead of a hardcoded
+  "100%" / "1m 48s", and the "most repeats" callout no longer overclaims "any trade"; corrected
+  stale comments that claimed the audit commands weren't wired up (task #27).
 
-### Pending
-- NIT sweep — audio-play feedback, hardcoded stat labels, stale comments (task #27).
+All fixes-roadmap items (#19–27) are complete.
 
 ## [0.1.4] — 2026-07-05
 
