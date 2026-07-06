@@ -60,13 +60,14 @@ export default function RecordScreen({ id, onHome, onNav }: { id: string; onHome
     load();
   }, [id]);
 
-  const current  = rec?.versions[rec.versions.length - 1];
-  const previous = rec?.versions[rec.versions.length - 2];
+  const current = rec?.versions[rec.versions.length - 1];
 
+  // Diff the live edit against the CURRENT (latest) version — that's the baseline the backend
+  // carries forward from on amend. (Was versions[len-2], which mismatched once re-amended.)
   const diff = useMemo(() => {
     if (!current) return [];
-    return diffText(previous?.narrative ?? current.narrative, narrative);
-  }, [previous?.narrative, current?.narrative, narrative]);
+    return diffText(current.narrative ?? "", narrative);
+  }, [current?.narrative, narrative]);
 
   const amend = async () => {
     if (!reason.trim()) { setErr("A reason is required to amend."); return; }

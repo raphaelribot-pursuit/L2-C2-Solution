@@ -19,9 +19,17 @@ Tracked in [`docs/FIXES_ROADMAP.md`](./docs/FIXES_ROADMAP.md). Post-demo code-re
   count and surfaces a load-error banner instead of silently zeroing (task #21).
 - **Empty capture is blocked** — a silent recording (no transcript) no longer advances to save a
   contentless record; the user is prompted to record again (task #26).
+- **Audio paths are restricted** — `transcribe` and `read_audio_file` now only accept a real `.wav`
+  inside the app's own `app_data/audio` dir (canonicalized), so an injected path can't become an
+  arbitrary local file read. `read_audio_file` gained the `AppHandle` needed to know that dir (task #23).
+- **WAV hash read is capped** — `save_record` rejects an audio file over 500 MB before reading it to
+  hash, so a pathological path can't OOM the process (task #24).
+- **Amend diff baseline fixed** — the Before/after preview now diffs against the current (latest)
+  version, matching what the backend carries forward; previously it used two versions back and
+  mismatched once a record had been re-amended (task #25).
 
 ### Pending
-- audio-path restriction; WAV read cap; amend-diff baseline; NIT sweep (tasks #23–25, #27).
+- NIT sweep — audio-play feedback, hardcoded stat labels, stale comments (task #27).
 
 ## [0.1.4] — 2026-07-05
 

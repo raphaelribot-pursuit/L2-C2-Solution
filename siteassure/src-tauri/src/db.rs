@@ -73,6 +73,11 @@ pub fn save_record(conn: &Connection, key: &[u8; 32], rec: &NewRecord, now: &str
     // Hash the retained source audio (the tamper-proof backup), if one was captured.
     let audio_sha256 = match rec.audio_path.as_deref() {
         Some(p) if !p.is_empty() => {
+            // Cap the read so a pathological path can't OOM the process while hashing.
+            let meta = std::fs::metadata(p).map_err(|e| format!("read audio {p}: {e}"))?;
+            if meta.len() > 500 * 1024 * 1024 {
+                return Err(format!("audio file too large to hash ({} bytes): {p}", meta.len()));
+            }
             let bytes = std::fs::read(p).map_err(|e| format!("read audio {p}: {e}"))?;
             Some(audit::sha256_hex(&bytes))
         }

@@ -67,15 +67,37 @@ fn models_dir(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
     Ok(app.path().app_data_dir().map_err(|e| e.to_string())?.join("models"))
 }
 
+/// Retained WAVs live under the app data dir /audio (written by stop_recording).
+fn audio_dir(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
+    Ok(app.path().app_data_dir().map_err(|e| e.to_string())?.join("audio"))
+}
+
+/// Reject any audio path the webview hands us that isn't a real `.wav` inside our own audio dir —
+/// stops an injected path from turning transcribe/read_audio_file into an arbitrary local file read.
+fn validate_audio_path(app: &tauri::AppHandle, path: &str) -> Result<std::path::PathBuf, String> {
+    let p = Path::new(path);
+    if p.extension().and_then(|e| e.to_str()).map(|e| e.eq_ignore_ascii_case("wav")) != Some(true) {
+        return Err("only .wav audio is allowed".into());
+    }
+    if !p.is_file() {
+        return Err(format!("audio file not found: {path}"));
+    }
+    let dir = audio_dir(app)?;
+    std::fs::create_dir_all(&dir).ok();
+    let canon_dir = std::fs::canonicalize(&dir).map_err(|e| e.to_string())?;
+    let canon = std::fs::canonicalize(p).map_err(|e| e.to_string())?;
+    if !canon.starts_with(&canon_dir) {
+        return Err("audio path is outside the app audio directory".into());
+    }
+    Ok(canon)
+}
+
 /// 02 Voice capture: whisper.cpp fully on-device (offline). GPU-first → CPU fallback comes from
 /// wisper-core's `transcribe_with_engine`. Sync command so the blocking inference runs off the UI thread.
 #[tauri::command]
 pub fn transcribe(app: tauri::AppHandle, audio_path: String) -> Result<Transcript, String> {
-    // SEC-003: validate the path before it reaches decode/whisper.
-    let path = Path::new(&audio_path);
-    if !path.is_file() {
-        return Err(format!("audio file not found: {audio_path}"));
-    }
+    // SEC-003 + audio-path restriction: only our own .wav files under app_data/audio.
+    let path = validate_audio_path(&app, &audio_path)?;
 
     let model = ensure_model_available(&models_dir(&app)?, None, |_| {})
         .map_err(|e| e.to_string())?;
@@ -86,7 +108,7 @@ pub fn transcribe(app: tauri::AppHandle, audio_path: String) -> Result<Transcrip
         ComputeBackend::Cpu
     };
 
-    let segments = transcribe_file(&model, path, backend).map_err(|e| e.to_string())?;
+    let segments = transcribe_file(&model, &path, backend).map_err(|e| e.to_string())?;
 
     let text = segments
         .iter()
@@ -158,12 +180,9 @@ pub fn stop_recording(
 /// already allowed by the CSP, so no asset-protocol config needed). Path must be an existing file;
 /// size-capped to keep the IPC payload sane (a demo-length clip is a few MB).
 #[tauri::command]
-pub fn read_audio_file(path: String) -> Result<String, String> {
-    let p = Path::new(&path);
-    if !p.is_file() {
-        return Err(format!("audio file not found: {path}"));
-    }
-    let bytes = std::fs::read(p).map_err(|e| e.to_string())?;
+pub fn read_audio_file(app: tauri::AppHandle, path: String) -> Result<String, String> {
+    let p = validate_audio_path(&app, &path)?;
+    let bytes = std::fs::read(&p).map_err(|e| e.to_string())?;
     if bytes.len() > 50 * 1024 * 1024 {
         return Err("audio file too large to play back".into());
     }
