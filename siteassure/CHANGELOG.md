@@ -7,8 +7,16 @@ Stable releases are tagged `siteassure-v*`; ongoing work ships to the rolling `s
 
 Tracked in [`docs/FIXES_ROADMAP.md`](./docs/FIXES_ROADMAP.md). Post-demo code-review fixes land here first.
 
-- _(pending)_ audit head-anchor mandatory; `list_records` open-flag counts; Dashboard real numbers;
-  transactional DB writes; audio-path restriction; empty-capture guard; amend-diff baseline; NIT sweep.
+### Fixed
+- **Audit head-anchor now mandatory** for a non-empty chain — deleting the `audit_head` row can no
+  longer hide a tail truncation from `verify_db` (task #19).
+- **DB writes are transactional** — `save_record` / `amend_record` / `resolve_flag` / `void_record`
+  wrap their record + audit writes in one transaction, so a crash mid-write can't desync
+  `audit_head.count` and produce a false "tampering detected" (task #22).
+
+### Pending
+- `list_records` open-flag counts; Dashboard real numbers; audio-path restriction; WAV read cap;
+  amend-diff baseline; empty-capture guard; NIT sweep (tasks #20–21, #23–27).
 
 ## [0.1.4] — 2026-07-05
 

@@ -121,7 +121,7 @@ pub fn verify_db(conn: &Connection) -> Result<bool, String> {
     }
 
     // Head anchor: count + last_hash must match, else rows were truncated from the end.
-    if let Some((hc, hh)) = conn
+    match conn
         .query_row(
             "SELECT count, last_hash FROM audit_head WHERE id = 1",
             [],
@@ -130,8 +130,18 @@ pub fn verify_db(conn: &Connection) -> Result<bool, String> {
         .optional()
         .map_err(|e| e.to_string())?
     {
-        if hc != count || hh != last {
-            return Ok(false);
+        Some((hc, hh)) => {
+            if hc != count || hh != last {
+                return Ok(false);
+            }
+        }
+        // A non-empty chain with NO anchor row = the anchor was deleted to hide a tail
+        // truncation (delete audit_head + drop the last rows → self-consistent chain).
+        // Only an empty chain (fresh DB) may legitimately lack the anchor.
+        None => {
+            if count > 0 {
+                return Ok(false);
+            }
         }
     }
     Ok(true)
@@ -194,5 +204,36 @@ mod tests {
         let e2 = entry(&e1.entry_hash, "b");
         let e3 = entry(&e2.entry_hash, "c");
         assert!(!verify(&[e1, e3])); // e3.prev_hash points to the dropped e2
+    }
+
+    fn mem_conn() -> Connection {
+        let c = Connection::open_in_memory().unwrap();
+        c.execute_batch(
+            "CREATE TABLE audit_log (
+                 seq INTEGER PRIMARY KEY AUTOINCREMENT,
+                 ts TEXT, actor TEXT, action TEXT, role TEXT,
+                 record_id TEXT, version INTEGER,
+                 payload_hash TEXT, prev_hash TEXT, entry_hash TEXT
+             );
+             CREATE TABLE audit_head (id INTEGER PRIMARY KEY, count INTEGER, last_hash TEXT, updated_at TEXT);",
+        )
+        .unwrap();
+        c
+    }
+
+    #[test]
+    fn verify_db_requires_anchor_when_chain_nonempty() {
+        let c = mem_conn();
+        append(&c, "t1", "a", None, "create", Some("r1"), Some(1), b"p1").unwrap();
+        append(&c, "t2", "a", None, "amend", Some("r1"), Some(2), b"p2").unwrap();
+        assert!(verify_db(&c).unwrap()); // intact chain + anchor
+        c.execute("DELETE FROM audit_head", []).unwrap();
+        assert!(!verify_db(&c).unwrap()); // anchor deleted -> must fail (the head-anchor fix)
+    }
+
+    #[test]
+    fn verify_db_empty_ok_without_anchor() {
+        let c = mem_conn();
+        assert!(verify_db(&c).unwrap()); // fresh DB: no rows, no anchor -> OK
     }
 }

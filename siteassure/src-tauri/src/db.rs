@@ -79,14 +79,18 @@ pub fn save_record(conn: &Connection, key: &[u8; 32], rec: &NewRecord, now: &str
         _ => None,
     };
 
-    conn.execute(
+    // Atomic: both rows + both audit entries commit together or not at all — a crash mid-write
+    // must not leave audit_head.count out of step with audit_log (would read as false tampering).
+    let tx = conn.unchecked_transaction().map_err(|e| e.to_string())?;
+
+    tx.execute(
         "INSERT INTO records (id, kind, created_at, created_by, current_ver, site, trade_naics)
          VALUES (?1, ?2, ?3, ?4, 1, ?5, ?6)",
         params![id, rec.kind, now, ACTOR, rec.site, rec.trade_naics],
     )
     .map_err(|e| e.to_string())?;
 
-    conn.execute(
+    tx.execute(
         "INSERT INTO record_versions
            (record_id, version, created_at, author, reason, transcript, narrative, fields_json, flags_json, audio_path, audio_sha256, status)
          VALUES (?1, 1, ?2, ?3, NULL, ?4, ?5, ?6, ?7, ?8, ?9, 'final')",
@@ -108,14 +112,15 @@ pub fn save_record(conn: &Connection, key: &[u8; 32], rec: &NewRecord, now: &str
         "fields": rec.fields_json, "flags": rec.flags_json,
     })
     .to_string();
-    audit::append(conn, now, ACTOR, Some("author"), "create", Some(id.as_str()), Some(1), payload.as_bytes())?;
+    audit::append(&tx, now, ACTOR, Some("author"), "create", Some(id.as_str()), Some(1), payload.as_bytes())?;
 
     // 'capture' audit entry — binds the retained audio's hash into the SAME chain.
     if let Some(ref h) = audio_sha256 {
         let cap = json!({ "record_id": id, "version": 1, "audio_sha256": h }).to_string();
-        audit::append(conn, now, ACTOR, Some("author"), "capture", Some(id.as_str()), Some(1), cap.as_bytes())?;
+        audit::append(&tx, now, ACTOR, Some("author"), "capture", Some(id.as_str()), Some(1), cap.as_bytes())?;
     }
 
+    tx.commit().map_err(|e| e.to_string())?;
     Ok(id)
 }
 
@@ -239,15 +244,17 @@ pub fn void_record(conn: &Connection, id: &str, reason: &str, now: &str) -> Resu
         return Err("record is already deleted".into());
     }
 
-    conn.execute(
+    let tx = conn.unchecked_transaction().map_err(|e| e.to_string())?;
+    tx.execute(
         "UPDATE records SET voided = 1, voided_at = ?1, voided_by = ?2, voided_reason = ?3 WHERE id = ?4",
         params![now, ACTOR, reason, id],
     )
     .map_err(|e| e.to_string())?;
 
     let payload = json!({ "record_id": id, "reason": reason }).to_string();
-    audit::append(conn, now, ACTOR, Some("author"), "void", Some(id), None, payload.as_bytes())?;
+    audit::append(&tx, now, ACTOR, Some("author"), "void", Some(id), None, payload.as_bytes())?;
 
+    tx.commit().map_err(|e| e.to_string())?;
     Ok(())
 }
 
@@ -310,7 +317,8 @@ pub fn amend_record(
         None => None,
     };
 
-    conn.execute(
+    let tx = conn.unchecked_transaction().map_err(|e| e.to_string())?;
+    tx.execute(
         "INSERT INTO record_versions
            (record_id, version, created_at, author, reason, transcript, narrative, fields_json, flags_json, status)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 'final')",
@@ -318,7 +326,7 @@ pub fn amend_record(
     )
     .map_err(|e| e.to_string())?;
 
-    conn.execute(
+    tx.execute(
         "UPDATE records SET current_ver = ?1 WHERE id = ?2",
         params![new_ver, id],
     )
@@ -329,8 +337,9 @@ pub fn amend_record(
         "narrative": new_narrative, "fields": new_fields, "flags": new_flags,
     })
     .to_string();
-    audit::append(conn, now, ACTOR, Some("author"), "amend", Some(id), Some(new_ver), payload.as_bytes())?;
+    audit::append(&tx, now, ACTOR, Some("author"), "amend", Some(id), Some(new_ver), payload.as_bytes())?;
 
+    tx.commit().map_err(|e| e.to_string())?;
     Ok(new_ver)
 }
 
@@ -382,7 +391,8 @@ pub fn resolve_flag(conn: &Connection, id: &str, flag_code: &str, note: &str, no
 
     // Content carried forward unchanged: copy the existing ciphertext verbatim (decrypts to the
     // same plaintext), only flags_json changes. No decrypt/re-encrypt, so no key needed here.
-    conn.execute(
+    let tx = conn.unchecked_transaction().map_err(|e| e.to_string())?;
+    tx.execute(
         "INSERT INTO record_versions
            (record_id, version, created_at, author, reason, transcript, narrative, fields_json, flags_json, status)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 'final')",
@@ -394,15 +404,16 @@ pub fn resolve_flag(conn: &Connection, id: &str, flag_code: &str, note: &str, no
     )
     .map_err(|e| e.to_string())?;
 
-    conn.execute(
+    tx.execute(
         "UPDATE records SET current_ver = ?1 WHERE id = ?2",
         params![new_ver, id],
     )
     .map_err(|e| e.to_string())?;
 
     let payload = json!({ "record_id": id, "version": new_ver, "flag_code": flag_code, "note": note }).to_string();
-    audit::append(conn, now, ACTOR, Some("author"), "flag_resolve", Some(id), Some(new_ver), payload.as_bytes())?;
+    audit::append(&tx, now, ACTOR, Some("author"), "flag_resolve", Some(id), Some(new_ver), payload.as_bytes())?;
 
+    tx.commit().map_err(|e| e.to_string())?;
     Ok(new_ver)
 }
 
