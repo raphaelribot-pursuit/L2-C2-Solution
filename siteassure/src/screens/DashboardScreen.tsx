@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import { Box, Card, CardContent, Chip, Paper, Stack, Typography, Button } from "@mui/material";
 import ScreenShell, { type NavTab } from "../components/ScreenShell";
-import { listRecords, openFlagsBySite, type SiteOpenFlags } from "../lib/api";
+import { listRecords, openFlagsBySite, auditStatus, type SiteOpenFlags } from "../lib/api";
 import { tradeStats } from "../lib/tradeStats";
 const MONO = "'IBM Plex Mono', 'Roboto Mono', ui-monospace, monospace";
 
@@ -41,12 +41,14 @@ function Callout({ title, body }: { title: string; body: string }) {
 export default function DashboardScreen({ onHome, onNav }: { onHome: () => void; onNav: (tab: NavTab) => void }) {
   const [count, setCount] = useState(0);
   const [sites, setSites] = useState<SiteOpenFlags[]>([]);
+  const [audit, setAudit] = useState<{ verified: boolean; count: number } | null>(null);
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
     listRecords()
       .then((r) => setCount((r as { voided?: boolean }[]).filter((rec) => !rec.voided).length))
       .catch((e) => setErr(String(e)));
     openFlagsBySite().then(setSites).catch((e) => setErr(String(e)));
+    auditStatus().then(setAudit).catch((e) => setErr(String(e)));
   }, []);
 
   // Real readiness numbers, computed from the records on this device (was hardcoded).
@@ -84,8 +86,8 @@ export default function DashboardScreen({ onHome, onNav }: { onHome: () => void;
         <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr 1fr", lg: "repeat(4, minmax(0, 1fr))" }, gap: 2 }}>
           <Stat label="Open flags" value={String(totalOpenFlags)} hint={`across ${activeSites} active site${activeSites === 1 ? "" : "s"}`} />
           <Stat label="Records" value={String(count)} hint="on this device" />
-          <Stat label="Audit integrity" value="100%" hint="every edit logged" />
-          <Stat label="Avg capture time" value="1m 48s" hint="target < 2 min" />
+          <Stat label="Audit integrity" value={audit ? (audit.verified ? "Verified" : "Broken") : "—"} hint="hash-chained" />
+          <Stat label="Audit entries" value={audit ? String(audit.count) : "—"} hint="chained events" />
         </Box>
 
         <Paper variant="outlined" sx={{ p: { xs: 2.2, md: 2.6 }, borderRadius: 3, bgcolor: "background.paper", borderColor: "divider" }}>
@@ -172,7 +174,7 @@ export default function DashboardScreen({ onHome, onNav }: { onHome: () => void;
           <Callout
             title="Most repeats"
             body={mostRepeats
-              ? `${mostRepeats[1].name} carries the most repeat violations of any trade in this window: ${mostRepeats[1].repeat_citations}.`
+              ? `${mostRepeats[1].name} carries the most repeat violations among the trades shown: ${mostRepeats[1].repeat_citations}.`
               : "—"}
           />
         </Box>

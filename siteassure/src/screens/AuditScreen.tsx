@@ -1,7 +1,6 @@
-// New: dedicated Audit screen (persistent-nav "Audit" tab). Surfaces the hash-chain
-// tamper-evidence guarantee that previously only showed up as a small banner on individual
-// records. Calls audit_status / list_audit_log -- Rust commands that still need to be added
-// (see api.ts); until then this shows a clear "not wired up yet" state instead of crashing.
+// Dedicated Audit screen (persistent-nav "Audit" tab). Surfaces the hash-chain tamper-evidence
+// guarantee that previously only showed up as a small banner on individual records. Calls the
+// audit_status / list_audit_log Tauri commands (registered in commands.rs / main.rs).
 import { useEffect, useState } from "react";
 import { Alert, Box, Chip, CircularProgress, Divider, List, ListItem, ListItemText, Paper, Stack, Typography } from "@mui/material";
 import VerifiedRoundedIcon from "@mui/icons-material/VerifiedRounded";
@@ -50,10 +49,8 @@ export default function AuditScreen({ onNav }: { onNav: (tab: NavTab) => void })
         )}
 
         {!loading && err && (
-          <Alert severity="warning" variant="outlined">
-            The audit commands (<code>audit_status</code> / <code>list_audit_log</code>) aren't
-            registered in <code>commands.rs</code> / <code>main.rs</code> yet -- this screen is
-            built and ready, it just needs that backend wiring. Error: {err}
+          <Alert severity="error" variant="outlined">
+            Couldn't load the audit trail — {err}
           </Alert>
         )}
 

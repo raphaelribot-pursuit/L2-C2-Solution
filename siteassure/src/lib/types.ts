@@ -52,8 +52,8 @@ export interface RecordWithHistory {
   voided?: boolean; voidedAt?: string; voidedBy?: string; voidedReason?: string;
 }
 
-// Audit chain (src-tauri/src/audit.rs AuditEntry / audit::verify_db). Backs the new Audit tab.
-// NOTE: audit_status / list_audit_log Tauri commands do not exist yet — see api.ts comment.
+// Audit chain (src-tauri/src/audit.rs AuditEntry / audit::verify_db). Backs the Audit tab, via the
+// audit_status / list_audit_log Tauri commands (registered in commands.rs / main.rs).
 export interface AuditEntry {
   seq: number;
   ts: string;
